@@ -381,11 +381,6 @@
 <div class="sheet" id="sheet">
   <h3>Settings</h3>
   <div class="field">
-    <label for="workerUrl">AI server URL</label>
-    <input type="text" id="workerUrl" placeholder="https://accent-coach-ai.yourname.workers.dev" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <div class="hint">Your Cloudflare Worker address. Tap "Test" to check that it works.</div>
-  </div>
-  <div class="field">
     <label for="rate">Voice speed: <span id="rateVal">1.0</span>×</label>
     <input type="range" id="rate" min="0.6" max="1.2" step="0.05" value="1">
   </div>
@@ -394,7 +389,7 @@
     <div class="hint" id="voiceName">—</div>
   </div>
   <div class="row">
-    <button class="btn" id="testWorker">Test</button>
+    <button class="btn" id="testWorker">Test AI</button>
     <button class="btn primary" id="saveSettings">Save</button>
   </div>
 </div>
@@ -403,9 +398,9 @@
 
 <script>
 // =====================================================================
-//  CONFIG — paste your Worker URL here (or set it in Settings in the app)
+//  CONFIG — uses the Novi AI server (Cloudflare Workers AI)
 // =====================================================================
-const DEFAULT_WORKER_URL = "";
+const AI_URL = "https://novi-ai.gal-shenkar.workers.dev";
 
 // =====================================================================
 //  CONTENT
@@ -453,14 +448,28 @@ const SHADOW = [
 ];
 
 const SCENARIOS = [
-  { id: "coffee", emoji: "☕", title: "Coffee shop", sub: "Order in New York", name: "Mia", role: "Barista · NYC", color: "c1" },
-  { id: "airport", emoji: "✈️", title: "Airport", sub: "Check in at JFK", name: "Daniel", role: "Check-in agent · JFK", color: "c2" },
-  { id: "restaurant", emoji: "🍔", title: "Diner", sub: "Order a meal", name: "Kelly", role: "Server · Diner", color: "c1" },
-  { id: "friend", emoji: "🤙", title: "New friend", sub: "Small talk at a party", name: "Tyler", role: "College student", color: "c4" },
-  { id: "interview", emoji: "💼", title: "Job interview", sub: "Tech startup, SF", name: "Sarah", role: "Hiring manager · SF", color: "c3" },
-  { id: "hotel", emoji: "🏨", title: "Hotel", sub: "Check in at LA", name: "Marcus", role: "Front desk · LA", color: "c2" },
-  { id: "pizza", emoji: "🍕", title: "Pizza call", sub: "Order delivery", name: "Joey", role: "Pizza place", color: "c3" },
+  { id: "coffee", emoji: "☕", title: "Coffee shop", sub: "Order in New York", name: "Mia", role: "Barista · NYC", color: "c1",
+    persona: "Mia, a friendly barista at a busy coffee shop in New York City", goal: "take the student's order: drink, size, milk, name for the cup, and payment" },
+  { id: "airport", emoji: "✈️", title: "Airport", sub: "Check in at JFK", name: "Daniel", role: "Check-in agent · JFK", color: "c2",
+    persona: "Daniel, an airline check-in agent at JFK airport", goal: "check the student in: passport, bags, seat preference, gate and boarding time" },
+  { id: "restaurant", emoji: "🍔", title: "Diner", sub: "Order a meal", name: "Kelly", role: "Server · Diner", color: "c1",
+    persona: "Kelly, a cheerful server at a classic American diner", goal: "seat the student, take a food and drink order, check in on the meal, bring the check" },
+  { id: "friend", emoji: "🤙", title: "New friend", sub: "Small talk at a party", name: "Tyler", role: "College student", color: "c4",
+    persona: "Tyler, an easygoing American college student meeting the student at a party", goal: "make small talk, find common interests, maybe make plans" },
+  { id: "interview", emoji: "💼", title: "Job interview", sub: "Tech startup, SF", name: "Sarah", role: "Hiring manager · SF", color: "c3",
+    persona: "Sarah, a hiring manager at a tech startup in San Francisco", goal: "interview the student for a junior developer job, one question at a time" },
+  { id: "hotel", emoji: "🏨", title: "Hotel", sub: "Check in at LA", name: "Marcus", role: "Front desk · LA", color: "c2",
+    persona: "Marcus, a front desk clerk at a hotel in Los Angeles", goal: "check the student in, handle a small problem with the room, recommend things to do" },
+  { id: "pizza", emoji: "🍕", title: "Pizza call", sub: "Order delivery", name: "Joey", role: "Pizza place", color: "c3",
+    persona: "Joey, an employee taking a pizza delivery order over the phone", goal: "take the order: size, toppings, sides, address, and payment" },
 ];
+const FREE_TALK = "Jake, a friendly 28-year-old guy from Denver, Colorado who loves chatting. Talk about anything the student wants; if they have no topic, suggest a fun one (travel, games, sports, food, movies)";
+
+const STUDENT =
+  "The student is a native Hebrew speaker from Israel learning an American accent. " +
+  "Typical Hebrew-speaker issues: throaty R instead of American R, TH said as T/D or S/Z, " +
+  "short i (ship) vs long ee (sheep) merged, the cat vowel said like 'bet', ER (bird, work) said 'eh-r', " +
+  "no vowel reduction (schwa), stress on the last syllable, W said like V, T not flapped (water -> 'wadder').";
 
 // =====================================================================
 //  STATE (saved on this device)
@@ -468,7 +477,7 @@ const SCENARIOS = [
 const STORE_KEY = "accentCoach.v1";
 const state = loadState();
 function loadState() {
-  const base = { xp: 0, streak: 0, lastDay: "", workerUrl: DEFAULT_WORKER_URL, rate: 1, autoSpeak: true,
+  const base = { xp: 0, streak: 0, lastDay: "", rate: 1, autoSpeak: true,
     counts: { sounds: 0, shadow: 0, scenarios: 0, talk: 0 }, best: {}, shadowExtra: [] };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
@@ -541,17 +550,89 @@ function compare(target, heard) {
 }
 
 // =====================================================================
-//  API (Cloudflare Worker)
+//  AI (Novi server: /v1/generate + /v1/transcribe)
 // =====================================================================
-function workerUrl() { return (state.workerUrl || "").trim().replace(/\/+$/, ""); }
-async function api(path, body) {
-  const base = workerUrl();
-  if (!base) { openSettings(); throw new Error("Add your AI server URL in Settings first"); }
-  const res = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function post(path, body) {
+  let res;
+  try {
+    res = await fetch(AI_URL + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch { throw new Error("Can't reach the AI server — check your internet"); }
   let data = null;
   try { data = await res.json(); } catch {}
-  if (!res.ok || !data || data.error) throw new Error((data && data.error) || "Server error " + res.status);
+  if (!res.ok || !data || data.error) throw new Error((data && data.error) || "AI server error " + res.status);
   return data;
+}
+async function transcribeAudio(b64) {
+  try {
+    const d = await post("/v1/transcribe", { audio: "data:audio/wav;base64," + b64, language: "en" });
+    return String(d.text || "").trim();
+  } catch (e) {
+    if (/no speech/i.test(e.message)) return "";
+    throw e;
+  }
+}
+async function askAI(instructions, prompt, maxTokens = 400) {
+  const d = await post("/v1/generate", { instructions, prompt, max_tokens: maxTokens });
+  return String(d.text || "");
+}
+function parseJSON(text, fallback) {
+  const t = String(text || "").replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  try { return JSON.parse(t); } catch {}
+  const m = t.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]); } catch {} }
+  return fallback;
+}
+
+async function getFeedback(target, heard, focus, accuracy) {
+  const instructions =
+    "You are a warm, expert American accent coach. " + STUDENT + " " +
+    "You only receive the TEXT that speech recognition heard, not the audio. " +
+    "Infer likely pronunciation problems from mismatches (e.g. 'tink' for 'think', 'sheep' for 'ship', missing or swapped words). " +
+    "If everything matched, praise briefly and give one refinement tip for the focus sound or rhythm, because speech recognition is forgiving and can't hear subtle accent. " +
+    "Simple English, very short. " +
+    'Reply with ONLY JSON, no other text: {"verdict":"max 10 words","tips":["1-2 tips, max 20 words each"]}';
+  const prompt = "Focus: " + (focus || "general American accent") + '\nTarget: "' + target + '"\nHeard: "' + (heard || "(nothing recognized)") + '"\nWord accuracy: ' + accuracy + "%";
+  const data = parseJSON(await askAI(instructions, prompt, 300), {});
+  return {
+    verdict: String(data.verdict || (accuracy >= 85 ? "Nice! Clear and understandable." : "Almost — try again.")),
+    tips: Array.isArray(data.tips) ? data.tips.slice(0, 2).map(String) : [],
+  };
+}
+
+async function chatTurn(mode, scenarioId, history) {
+  const sc = SCENARIOS.find((s) => s.id === scenarioId);
+  const persona = mode === "scenario" && sc
+    ? "You are role-playing as " + sc.persona + ". Your goal: " + sc.goal + ". Stay in character the whole time."
+    : "You are " + FREE_TALK + ".";
+  const opening = history.length === 0;
+  const instructions =
+    persona + " " + STUDENT + " " +
+    "The student SPEAKS to you; you get what speech recognition heard, so odd words may be pronunciation slips. " +
+    "Your reply: 1-3 short sentences, natural casual American English with contractions, intermediate level, usually ending with a question to keep it going. " +
+    (opening
+      ? 'Start the conversation now. Reply with ONLY JSON: {"reply":"...","coach":"","better":""}'
+      : "Also coach the student's LAST message: " +
+        "coach = ONE short tip (max 25 words) if a word looks misheard (likely mispronounced — name the word and the sound) or the phrasing is unnatural, else empty string. " +
+        "better = a more natural American way to say the student's last message, or empty string if it was already natural. " +
+        'Reply with ONLY JSON: {"reply":"...","coach":"...","better":"..."}');
+  const transcript = history.slice(-12).map((m) => (m.role === "user" ? "Student: " : "You: ") + m.content).join("\n");
+  const prompt = opening ? "The student is ready. Begin." : "Conversation so far:\n" + transcript + "\n\nWrite your next turn.";
+  const raw = await askAI(instructions, prompt, 350);
+  const data = parseJSON(raw, null);
+  if (!data) return { reply: raw.trim().slice(0, 400) || "Sorry, could you say that again?", coach: "", better: "" };
+  return { reply: String(data.reply || "Sorry, could you say that again?"), coach: String(data.coach || ""), better: String(data.better || "") };
+}
+
+async function newSentences() {
+  const instructions =
+    "You write shadowing practice for an American accent student. " + STUDENT + " " +
+    "Write 6 natural everyday American English sentences (6-12 words, intermediate) that people really say, " +
+    "mixing in R, TH, flap T, and reduced words. Mark 2-4 stressed words per sentence. " +
+    'Reply with ONLY JSON: {"sentences":[{"text":"...","stress":["word","word"]}]}';
+  const data = parseJSON(await askAI(instructions, "Write a fresh set.", 600), {});
+  return (Array.isArray(data.sentences) ? data.sentences : [])
+    .filter((s) => s && typeof s.text === "string")
+    .map((s) => ({ text: s.text, stress: Array.isArray(s.stress) ? s.stress.map(String) : [] }));
 }
 
 // =====================================================================
@@ -679,8 +760,8 @@ function micButton(btn, label, idleText, onAudio) {
     try {
       const audio = await Rec.stop();
       if (!audio) { toast("Too short — hold on a bit longer"); return; }
-      const { text } = await api("/transcribe", { audio });
-      await onAudio(text || "");
+      const text = await transcribeAudio(audio);
+      await onAudio(text);
     } catch (e) {
       toast(e.message || "Something went wrong");
     } finally {
@@ -739,7 +820,7 @@ async function showResult(el, target, heard, focus) {
   el.classList.add("show");
   el.scrollIntoView({ behavior: "smooth", block: "nearest" });
   try {
-    const fb = await api("/feedback", { target, heard, focus, accuracy: cmp.score });
+    const fb = await getFeedback(target, heard, focus, cmp.score);
     el.querySelector(".verdict").textContent = fb.verdict;
     el.querySelector(".tips").innerHTML = (fb.tips.length ? fb.tips : ["Great — say it once more, a bit faster and more relaxed."])
       .map((t) => "<li>" + esc(t) + "</li>").join("");
@@ -829,7 +910,7 @@ $("shadowNext").addEventListener("click", () => { shadow.i = (shadow.i + 1) % sh
 $("shadowNew").addEventListener("click", async () => {
   const btn = $("shadowNew"); btn.disabled = true; toast("Writing new sentences…");
   try {
-    const { sentences } = await api("/generate", { level: "intermediate" });
+    const sentences = await newSentences();
     if (!sentences.length) throw new Error("No sentences came back — try again");
     state.shadowExtra = sentences.slice(0, 12); saveState();
     shadow = { list: [...sentences, ...SHADOW], i: 0 };
@@ -909,7 +990,7 @@ async function aiTurn(opening = false) {
   chat.busy = true;
   const t = addTyping();
   try {
-    const r = await api("/chat", { mode: chat.mode, scenario: chat.scenario, history: chat.history });
+    const r = await chatTurn(chat.mode, chat.scenario, chat.history);
     t.remove();
     if (!opening) addCoach(r.coach, r.better);
     addMsg("ai", r.reply);
@@ -937,7 +1018,6 @@ $("chatInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.p
 //  SETTINGS
 // =====================================================================
 function openSettings() {
-  $("workerUrl").value = state.workerUrl || "";
   $("rate").value = state.rate || 1;
   $("rateVal").textContent = Number(state.rate || 1).toFixed(2);
   $("sheetBg").classList.add("show"); $("sheet").classList.add("show");
@@ -947,19 +1027,16 @@ $("openSettings").addEventListener("click", openSettings);
 $("sheetBg").addEventListener("click", closeSettings);
 $("rate").addEventListener("input", () => { $("rateVal").textContent = Number($("rate").value).toFixed(2); });
 $("saveSettings").addEventListener("click", () => {
-  state.workerUrl = $("workerUrl").value.trim();
   state.rate = Number($("rate").value);
   saveState(); closeSettings(); toast("Saved ✓");
   speak("Hey! Let's work on your American accent.");
 });
 $("testWorker").addEventListener("click", async () => {
-  const url = $("workerUrl").value.trim().replace(/\/+$/, "");
-  if (!url) { toast("Paste the URL first"); return; }
+  toast("Testing…");
   try {
-    const r = await fetch(url + "/");
-    const d = await r.json();
-    toast(d.ok ? "✅ Connected to " + d.name : "Server answered, but not the coach");
-  } catch { toast("❌ Can't reach that URL"); }
+    const t = await askAI("Reply with exactly: ready", "Test", 20);
+    toast(t ? "✅ AI is connected" : "AI answered empty");
+  } catch (e) { toast("❌ " + e.message); }
 });
 
 // =====================================================================
@@ -967,7 +1044,6 @@ $("testWorker").addEventListener("click", async () => {
 // =====================================================================
 renderScenarioGrid();
 renderStats();
-if (!workerUrl()) setTimeout(() => { toast("Add your AI server URL to start"); openSettings(); }, 600);
 </script>
 </body>
 </html>
