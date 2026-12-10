@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Accent Coach">
+<meta name="theme-color" content="#0b1020">
+<title>Accent Coach</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --bg2: #121a33;
+    --card: rgba(255,255,255,0.06);
+    --card-hi: rgba(255,255,255,0.10);
+    --line: rgba(255,255,255,0.10);
+    --text: #f3f5fb;
+    --muted: #9aa3bf;
+    --blue: #4f8cff;
+    --red: #ff4d6d;
+    --green: #2ed47a;
+    --yellow: #ffc94d;
+    --purple: #a46bff;
+    --radius: 20px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(900px 500px at 110% -10%, rgba(79,140,255,0.28), transparent 60%),
+      radial-gradient(700px 500px at -20% 30%, rgba(255,77,109,0.18), transparent 60%),
+      linear-gradient(180deg, var(--bg), var(--bg2));
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  input { font: inherit; }
+
+  .app { max-width: 560px; margin: 0 auto; min-height: 100%; padding: calc(var(--safe-top) + 12px) 18px calc(var(--safe-bottom) + 24px); }
+
+  /* Top bar */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; min-height: 44px; }
+  .topbar .left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .back { width: 40px; height: 40px; border-radius: 14px; background: var(--card); display: grid; place-items: center; font-size: 20px; }
+  .title { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pills { display: flex; gap: 8px; }
+  .pill { display: flex; align-items: center; gap: 5px; padding: 8px 12px; border-radius: 999px; background: var(--card); font-weight: 700; font-size: 14px; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 14px; background: var(--card); display: grid; place-items: center; font-size: 18px; }
+
+  .screen { display: none; animation: fade .25s ease; }
+  .screen.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* Hero */
+  .hero { position: relative; overflow: hidden; border-radius: 26px; padding: 22px; margin-bottom: 20px;
+    background: linear-gradient(135deg, #2b4bd9 0%, #6a3ce0 55%, #d93a6a 100%); box-shadow: 0 20px 40px rgba(43,75,217,0.35); }
+  .hero h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.6px; }
+  .hero p { margin: 0; color: rgba(255,255,255,0.85); font-size: 15px; line-height: 1.4; }
+  .hero .flag { position: absolute; right: -10px; top: -14px; font-size: 96px; opacity: 0.22; transform: rotate(12deg); }
+  .level { margin-top: 16px; }
+  .level-row { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.9); margin-bottom: 6px; }
+  .bar { height: 10px; background: rgba(255,255,255,0.22); border-radius: 999px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: #fff; border-radius: 999px; transition: width .6s ease; }
+
+  .section-label { font-size: 13px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin: 6px 4px 10px; }
+
+  /* Stage cards */
+  .stage { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 16px; margin-bottom: 12px;
+    border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); transition: transform .15s, background .15s; }
+  .stage:active { transform: scale(0.98); background: var(--card-hi); }
+  .stage .num { width: 54px; height: 54px; border-radius: 17px; display: grid; place-items: center; font-size: 26px; flex-shrink: 0; }
+  .stage .body { flex: 1; min-width: 0; }
+  .stage .kicker { font-size: 12px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; opacity: .7; }
+  .stage .name { font-size: 18px; font-weight: 800; margin: 2px 0; }
+  .stage .desc { font-size: 13.5px; color: var(--muted); line-height: 1.35; }
+  .stage .count { font-size: 12px; font-weight: 800; padding: 5px 9px; border-radius: 999px; background: rgba(255,255,255,0.08); flex-shrink: 0; }
+  .c1 { background: linear-gradient(135deg, #ff4d6d, #ff8a5c); }
+  .c2 { background: linear-gradient(135deg, #4f8cff, #45d4ff); }
+  .c3 { background: linear-gradient(135deg, #a46bff, #ff6bd6); }
+  .c4 { background: linear-gradient(135deg, #2ed47a, #b8e04a); }
+
+  /* Grid list */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { text-align: left; padding: 16px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); min-height: 118px; display: flex; flex-direction: column; justify-content: space-between; transition: transform .15s; }
+  .tile:active { transform: scale(0.97); }
+  .tile .emo { font-size: 28px; }
+  .tile .t { font-weight: 800; font-size: 16px; margin-top: 8px; }
+  .tile .s { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+  .tile .best { font-size: 11px; font-weight: 800; color: var(--green); margin-top: 6px; }
+
+  /* Practice card */
+  .card { border-radius: 24px; background: var(--card); border: 1px solid var(--line); padding: 18px; margin-bottom: 14px; }
+  .howto { font-size: 14px; color: #d7dcf0; line-height: 1.5; }
+  .howto b { color: #fff; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip { font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 999px; background: rgba(79,140,255,0.18); color: #a9c4ff; }
+  .target { text-align: center; padding: 26px 8px 18px; }
+  .target .word { font-size: 40px; font-weight: 900; letter-spacing: -1px; line-height: 1.15; user-select: text; -webkit-user-select: text; }
+  .target .word.sentence { font-size: 24px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.4; }
+  .target .word b { color: var(--yellow); }
+  .target .ipa { color: var(--muted); margin-top: 8px; font-size: 15px; }
+  .progress-dots { display: flex; gap: 5px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .progress-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.18); }
+  .progress-dots i.on { background: var(--blue); width: 18px; border-radius: 999px; }
+  .progress-dots i.ok { background: var(--green); }
+
+  .row { display: flex; gap: 10px; }
+  .btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border-radius: 16px; background: var(--card-hi); font-weight: 800; font-size: 15px; transition: transform .12s, opacity .2s; }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: linear-gradient(135deg, var(--blue), #6a5cff); }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); }
+  .btn:disabled { opacity: .4; }
+
+  /* Mic */
+  .mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 18px 0 6px; }
+  .mic { position: relative; width: 86px; height: 86px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--red), #ff7a59); box-shadow: 0 12px 30px rgba(255,77,109,0.45); transition: transform .15s; }
+  .mic:active { transform: scale(0.94); }
+  .mic svg { width: 34px; height: 34px; fill: #fff; }
+  .mic.rec::before, .mic.rec::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--red); animation: pulse 1.4s ease-out infinite; }
+  .mic.rec::after { animation-delay: .7s; }
+  .mic.rec { background: linear-gradient(135deg, #ff2950, #ff4d6d); }
+  .mic.busy { background: linear-gradient(135deg, #3a4466, #2a3150); box-shadow: none; }
+  .mic.busy svg { display: none; }
+  .mic.busy::after { content: ""; width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.25); border-top-color: #fff; animation: spin .8s linear infinite; }
+  @keyframes pulse { from { transform: scale(1); opacity: .8; } to { transform: scale(1.6); opacity: 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .mic-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .timer { font-variant-numeric: tabular-nums; }
+
+  /* Result */
+  .result { display: none; }
+  .result.show { display: block; animation: fade .3s ease; }
+  .score-row { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .ring { --p: 0; --c: var(--green); width: 76px; height: 76px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
+    background: conic-gradient(var(--c) calc(var(--p) * 1%), rgba(255,255,255,0.1) 0); }
+  .ring span { width: 62px; height: 62px; border-radius: 50%; background: #151d38; display: grid; place-items: center; font-weight: 900; font-size: 20px; }
+  .verdict { font-weight: 800; font-size: 17px; line-height: 1.3; }
+  .heard { color: var(--muted); font-size: 13.5px; margin-top: 4px; line-height: 1.4; user-select: text; -webkit-user-select: text; }
+  .diff { font-size: 18px; line-height: 1.8; margin-bottom: 12px; }
+  .diff span { padding: 2px 6px; border-radius: 8px; margin-right: 2px; }
+  .diff .ok { background: rgba(46,212,122,0.16); color: #7ff0b0; }
+  .diff .miss { background: rgba(255,77,109,0.18); color: #ff9db0; text-decoration: underline wavy rgba(255,77,109,.7); }
+  .tips { margin: 0; padding: 0; list-style: none; }
+  .tips li { display: flex; gap: 10px; padding: 11px 12px; border-radius: 14px; background: rgba(255,201,77,0.10); color: #ffe3a3; font-size: 14px; line-height: 1.4; margin-bottom: 8px; }
+  .tips li::before { content: "💡"; }
+
+  /* Chat */
+  .chat-screen { display: none; flex-direction: column; height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 36px); }
+  .chat-screen.active { display: flex; }
+  .chat-head { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); margin-bottom: 12px; }
+  .avatar { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; font-size: 24px; flex-shrink: 0; }
+  .chat-head .n { font-weight: 800; }
+  .chat-head .r { font-size: 12.5px; color: var(--muted); }
+  .chat-head .toggle { margin-left: auto; font-size: 12px; font-weight: 800; padding: 7px 10px; border-radius: 999px; background: var(--card-hi); }
+  .messages { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 2px 12px; }
+  .msg { display: flex; margin-bottom: 10px; animation: fade .25s ease; }
+  .msg .bubble { max-width: 84%; padding: 11px 14px; border-radius: 20px; font-size: 15.5px; line-height: 1.45; user-select: text; -webkit-user-select: text; }
+  .msg.ai .bubble { background: var(--card-hi); border-bottom-left-radius: 6px; }
+  .msg.me { justify-content: flex-end; }
+  .msg.me .bubble { background: linear-gradient(135deg, var(--blue), #6a5cff); border-bottom-right-radius: 6px; }
+  .msg .speak { display: inline-block; margin-left: 6px; font-size: 13px; opacity: .7; padding: 2px 4px; }
+  .coach { margin: -2px 0 12px auto; max-width: 88%; border-radius: 16px; padding: 10px 12px; background: rgba(255,201,77,0.10); border: 1px solid rgba(255,201,77,0.25); font-size: 13.5px; line-height: 1.45; color: #ffe3a3; animation: fade .25s ease; }
+  .coach .better { color: #fff; margin-top: 6px; }
+  .coach .better b { color: var(--yellow); }
+  .coach .say { margin-top: 6px; font-weight: 800; font-size: 12.5px; color: var(--yellow); }
+  .typing { display: inline-flex; gap: 4px; }
+  .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .composer { display: flex; align-items: center; gap: 10px; padding-top: 10px; }
+  .composer input { flex: 1; min-width: 0; padding: 13px 15px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  .composer .send { width: 46px; height: 46px; border-radius: 16px; background: var(--card-hi); font-size: 18px; flex-shrink: 0; }
+  .composer .mic { width: 58px; height: 58px; flex-shrink: 0; }
+  .composer .mic svg { width: 24px; height: 24px; }
+  .composer .mic.busy::after { width: 22px; height: 22px; }
+
+  /* Sheet */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; z-index: 20; }
+  .sheet-bg.show { display: block; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; max-width: 560px; margin: 0 auto; padding: 20px 18px calc(var(--safe-bottom) + 20px);
+    background: #141b33; border-radius: 26px 26px 0 0; border-top: 1px solid var(--line); transform: translateY(110%); transition: transform .3s ease; }
+  .sheet.show { transform: none; }
+  .sheet h3 { margin: 0 0 14px; font-size: 20px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 13px; font-weight: 800; color: var(--muted); margin-bottom: 6px; }
+  .field input[type=text] { width: 100%; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); outline: none; user-select: text; -webkit-user-select: text; }
+  .field input[type=range] { width: 100%; accent-color: var(--blue); }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(var(--safe-bottom) + 24px); transform: translateX(-50%) translateY(30px); opacity: 0; z-index: 30;
+    background: #222b4d; border: 1px solid var(--line); padding: 12px 16px; border-radius: 14px; font-size: 14px; font-weight: 700; transition: all .3s; max-width: 90%; text-align: center; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .xp-pop { position: fixed; left: 50%; top: 40%; transform: translate(-50%, 0); font-size: 30px; font-weight: 900; color: var(--yellow); pointer-events: none; z-index: 40; animation: xp 1.1s ease forwards; text-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  @keyframes xp { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.8); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -60px) scale(1); } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ HOME ============ -->
+  <section class="screen active" id="home">
+    <div class="topbar">
+      <div class="left"><div class="title">Accent Coach</div></div>
+      <div class="pills">
+        <div class="pill">🔥 <span id="streak">0</span></div>
+        <div class="pill">⭐ <span id="xp">0</span></div>
+        <button class="icon-btn" id="openSettings" aria-label="Settings">⚙️</button>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="flag">🇺🇸</div>
+      <h1>Sound American.</h1>
+      <p>Four stages, from single sounds to real conversations. A few minutes every day beats one long session.</p>
+      <div class="level">
+        <div class="level-row"><span id="levelName">Level 1</span><span id="levelXp">0 / 100 XP</span></div>
+        <div class="bar"><i id="levelBar"></i></div>
+      </div>
+    </div>
+
+    <div class="section-label">Your path</div>
+
+    <button class="stage" data-go="sounds">
+      <div class="num c1">👄</div>
+      <div class="body">
+        <div class="kicker">Stage 1</div>
+        <div class="name">Sounds</div>
+        <div class="desc">R, TH, flap T, and the vowels that give Israelis away.</div>
+      </div>
+      <div class="count" id="count-sounds">0</div>
+    </button>
+
+    <button class="stage" data-go="shadow">
+      <div class="num c2">🎧</div>
+      <div class="body">
+        <div class="kicker">Stage 2</div>
+        <div class="name">Shadowing</div>
+        <div class="desc">Listen, copy the rhythm and stress, get scored.</div>
+      </div>
+      <div class="count" id="count-shadow">0</div>
+    </button>
+
+    <button class="stage" data-go="scenarios">
+      <div class="num c3">🎭</div>
+      <div class="body">
+        <div class="kicker">Stage 3</div>
+        <div class="name">Real-life scenes</div>
+        <div class="desc">Order coffee, check in at JFK, nail an interview.</div>
+      </div>
+      <div class="count" id="count-scenarios">0</div>
+    </button>
+
+    <button class="stage" data-go="talk">
+      <div class="num c4">💬</div>
+      <div class="body">
+        <div class="kicker">Stage 4</div>
+        <div class="name">Free talk</div>
+        <div class="desc">Chat with Jake from Denver about anything.</div>
+      </div>
+      <div class="count" id="count-talk">0</div>
+    </button>
+  </section>
+
+  <!-- ============ STAGE 1: SOUND LIST ============ -->
+  <section class="screen" id="sounds">
+    <div class="topbar">
+      <div class="left"><button class="back" data-back>‹</button><div class="title">Stage 1 · Sounds</div></div>
+    </div>
+    <div class="grid" id="soundGrid"></div>
+  </section>
+
+  <!-- ============ STAGE 1: DRILL ============ -->
+  <section class="screen" id="drill">
+    <div class="topbar">
+      <div class="left"><button class="back" data-back>‹</button><div class="title" id="drillTitle">Sound</div></div>
+    </div>
+
+    <div class="card">
+      <div class="chip-row" id="drillChips"></div>
+      <div class="howto" id="drillHowto"></div>
+    </div>
+
+    <div class="card">
+      <div class="target">
+        <div class="word" id="drillWord">—</div>
+        <div class="ipa" id="drillNote"></div>
+        <div class="progress-dots" id="drillDots"></div>
+      </div>
+      <div class="row">
+        <button class="btn" id="drillListen">🔊 Listen</button>
+        <button class="btn" id="drillSlow">🐢 Slow</button>
+      </div>
+      <div class="mic-wrap">
+        <button class="mic" id="drillMic" aria-label="Record"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"/></svg></button>
+        <div class="mic-label" id="drillMicLabel">Tap and say it</div>
+      </div>
+    </div>
+
+    <div class="card result" id="drillResult"></div>
+
+    <div class="row">
+      <button class="btn ghost" id="drillPrev">‹ Back</button>
+      <button class="btn primary" id="drillNext">Next ›</button>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 2: SHADOWING ============ -->
+  <section class="screen" id="shadow">
+    <div class="topbar">
+      <div class="left"><button class="back" data-back>‹</button><div class="title">Stage 2 · Shadowing</div></div>
+      <button class="icon-btn" id="shadowNew" aria-label="New sentences">✨</button>
+    </div>
+
+    <div class="card">
+      <div class="howto"><b>How:</b> listen first, then say it <b>with</b> the same melody. Hit the <b style="color:var(--yellow)">yellow</b> words harder and let the small words melt together ("want to" → "wanna").</div>
+    </div>
+
+    <div class="card">
+      <div class="target">
+        <div class="word sentence" id="shadowText">—</div>
+        <div class="progress-dots" id="shadowDots"></div>
+      </div>
+      <div class="row">
+        <button class="btn" id="shadowListen">🔊 Listen</button>
+        <button class="btn" id="shadowSlow">🐢 Slow</button>
+      </div>
+      <div class="mic-wrap">
+        <button class="mic" id="shadowMic" aria-label="Record"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"/></svg></button>
+        <div class="mic-label" id="shadowMicLabel">Tap and repeat</div>
+      </div>
+    </div>
+
+    <div class="card result" id="shadowResult"></div>
+
+    <div class="row">
+      <button class="btn ghost" id="shadowPrev">‹ Back</button>
+      <button class="btn primary" id="shadowNext">Next ›</button>
+    </div>
+  </section>
+
+  <!-- ============ STAGE 3: SCENARIO LIST ============ -->
+  <section class="screen" id="scenarios">
+    <div class="topbar">
+      <div class="left"><button class="back" data-back>‹</button><div class="title">Stage 3 · Scenes</div></div>
+    </div>
+    <div class="grid" id="scenarioGrid"></div>
+  </section>
+
+  <!-- ============ CHAT (Stage 3 + 4) ============ -->
+  <section class="chat-screen" id="chat">
+    <div class="topbar">
+      <div class="left"><button class="back" data-back>‹</button><div class="title" id="chatTitle">Chat</div></div>
+      <button class="icon-btn" id="chatRestart" aria-label="Restart">↻</button>
+    </div>
+    <div class="chat-head">
+      <div class="avatar" id="chatAvatar">🙂</div>
+      <div><div class="n" id="chatName">Jake</div><div class="r" id="chatRole">Denver, CO</div></div>
+      <button class="toggle" id="autoSpeak">🔊 Auto</button>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="composer">
+      <input id="chatInput" type="text" placeholder="Or type here…" autocomplete="off" enterkeyhint="send">
+      <button class="send" id="chatSend" aria-label="Send">➤</button>
+      <button class="mic" id="chatMic" aria-label="Speak"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"/></svg></button>
+    </div>
+  </section>
+</div>
+
+<!-- Settings sheet -->
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet">
+  <h3>Settings</h3>
+  <div class="field">
+    <label for="workerUrl">AI server URL</label>
+    <input type="text" id="workerUrl" placeholder="https://accent-coach-ai.yourname.workers.dev" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="hint">Your Cloudflare Worker address. Tap "Test" to check that it works.</div>
+  </div>
+  <div class="field">
+    <label for="rate">Voice speed: <span id="rateVal">1.0</span>×</label>
+    <input type="range" id="rate" min="0.6" max="1.2" step="0.05" value="1">
+  </div>
+  <div class="field">
+    <label>Voice</label>
+    <div class="hint" id="voiceName">—</div>
+  </div>
+  <div class="row">
+    <button class="btn" id="testWorker">Test</button>
+    <button class="btn primary" id="saveSettings">Save</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =====================================================================
+//  CONFIG — paste your Worker URL here (or set it in Settings in the app)
+// =====================================================================
+const DEFAULT_WORKER_URL = "";
+
+// =====================================================================
+//  CONTENT
+// =====================================================================
+const SOUNDS = [
+  { id: "r", emoji: "🦁", name: "American R", sub: "red · car · world",
+    how: "<b>No throat!</b> Pull your tongue back and up, tip curled slightly, <b>not touching</b> anything. Lips a little round. It's a growl from the middle of the mouth: \"errr\".",
+    items: ["red", "right", "really", "car", "four", "mirror", "around", "Rory ran around the red car.", "I'd rather read later."] },
+  { id: "th", emoji: "👅", name: "TH", sub: "think · this · three",
+    how: "Put the <b>tip of your tongue between your teeth</b> and blow. Voiceless in <b>think</b> (air only), voiced in <b>this</b> (buzz). Not T, not S, not Z, not D.",
+    items: ["think", "three", "thanks", "mouth", "this", "they", "brother", "weather", "I think these three things are worth it.", "Thanks for the birthday gift."] },
+  { id: "flap", emoji: "🥁", name: "Flap T", sub: "water · better · city",
+    how: "Between two vowels, American T becomes a <b>quick soft D</b>: water → \"wadder\", better → \"bedder\". One fast tap of the tongue. Huge shortcut to sounding American.",
+    items: ["water", "better", "city", "party", "pretty", "getting", "little", "a lot of", "Put a little water in the bottle.", "It's getting better and better."] },
+  { id: "ii", emoji: "🐑", name: "ship vs sheep", sub: "short i · long ee",
+    how: "Short <b>i</b> (ship, live) is <b>relaxed and short</b>, almost like Hebrew \"e\". Long <b>ee</b> (sheep, leave) is <b>long, with a smile</b>. Hebrew has only one — you need both.",
+    items: ["ship", "sheep", "live", "leave", "fill", "feel", "sit", "seat", "Is this seat free?", "He will leave in a minute."] },
+  { id: "ae", emoji: "🐱", name: "The CAT vowel", sub: "bad · man · can't",
+    how: "Open your mouth <b>wide</b>, jaw down, tongue low and forward — between \"a\" and \"e\". <b>bad ≠ bed</b>, <b>man ≠ men</b>. Exaggerate it at first.",
+    items: ["cat", "bad", "bed", "man", "men", "had", "head", "can't", "last", "My dad has a black cat."] },
+  { id: "er", emoji: "🐦", name: "ER sound", sub: "bird · work · girl",
+    how: "One single sound, <b>no vowel before the R</b>: bird is not \"behrd\". Lock your tongue in the American R position and hold it: \"brrrd\".",
+    items: ["bird", "girl", "work", "first", "learn", "word", "world", "turn", "The first word I learned was 'bird'."] },
+  { id: "w", emoji: "🌊", name: "W vs V", sub: "west · wine · very",
+    how: "<b>W</b>: round your lips like a kiss, <b>no teeth</b>. <b>V</b>: top teeth on bottom lip, buzz. vest ≠ west, vine ≠ wine.",
+    items: ["west", "vest", "wine", "vine", "well", "very well", "we were", "We went west very quickly."] },
+  { id: "schwa", emoji: "🎵", name: "Stress & schwa", sub: "about · banana · today",
+    how: "Unstressed vowels become a lazy \"uh\" (schwa). <b>ba-NA-na</b> → \"buh-NA-nuh\". Hit the stressed syllable, swallow the rest. Hebrew stresses the end — English often doesn't.",
+    items: ["about", "today", "banana", "problem", "chocolate", "comfortable", "vegetable", "photograph", "photography", "I need a comfortable chair."] },
+];
+
+const SHADOW = [
+  { text: "I really don't think that's a good idea.", stress: ["really", "think", "good"] },
+  { text: "What are you gonna do this weekend?", stress: ["what", "gonna", "weekend"] },
+  { text: "Can I get a large iced coffee, please?", stress: ["large", "iced", "coffee"] },
+  { text: "I've been working on it for three hours.", stress: ["working", "three", "hours"] },
+  { text: "It's not a big deal, don't worry about it.", stress: ["big", "deal", "worry"] },
+  { text: "Let me know if you need anything else.", stress: ["know", "need", "else"] },
+  { text: "That's actually a pretty great question.", stress: ["actually", "great", "question"] },
+  { text: "I'm not sure, but I'll figure it out.", stress: ["sure", "figure", "out"] },
+  { text: "We should totally hang out sometime.", stress: ["totally", "hang", "sometime"] },
+  { text: "Could you say that one more time?", stress: ["say", "one", "time"] },
+  { text: "I'm better at it than I used to be.", stress: ["better", "used"] },
+  { text: "Are you ready? Let's get started.", stress: ["ready", "started"] },
+];
+
+const SCENARIOS = [
+  { id: "coffee", emoji: "☕", title: "Coffee shop", sub: "Order in New York", name: "Mia", role: "Barista · NYC", color: "c1" },
+  { id: "airport", emoji: "✈️", title: "Airport", sub: "Check in at JFK", name: "Daniel", role: "Check-in agent · JFK", color: "c2" },
+  { id: "restaurant", emoji: "🍔", title: "Diner", sub: "Order a meal", name: "Kelly", role: "Server · Diner", color: "c1" },
+  { id: "friend", emoji: "🤙", title: "New friend", sub: "Small talk at a party", name: "Tyler", role: "College student", color: "c4" },
+  { id: "interview", emoji: "💼", title: "Job interview", sub: "Tech startup, SF", name: "Sarah", role: "Hiring manager · SF", color: "c3" },
+  { id: "hotel", emoji: "🏨", title: "Hotel", sub: "Check in at LA", name: "Marcus", role: "Front desk · LA", color: "c2" },
+  { id: "pizza", emoji: "🍕", title: "Pizza call", sub: "Order delivery", name: "Joey", role: "Pizza place", color: "c3" },
+];
+
+// =====================================================================
+//  STATE (saved on this device)
+// =====================================================================
+const STORE_KEY = "accentCoach.v1";
+const state = loadState();
+function loadState() {
+  const base = { xp: 0, streak: 0, lastDay: "", workerUrl: DEFAULT_WORKER_URL, rate: 1, autoSpeak: true,
+    counts: { sounds: 0, shadow: 0, scenarios: 0, talk: 0 }, best: {}, shadowExtra: [] };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    return { ...base, ...saved, counts: { ...base.counts, ...(saved.counts || {}) }, best: { ...(saved.best || {}) } };
+  } catch { return base; }
+}
+function saveState() { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {} }
+
+function todayStr(d = new Date()) { return d.toISOString().slice(0, 10); }
+function touchStreak() {
+  const today = todayStr();
+  if (state.lastDay === today) return;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  state.streak = state.lastDay === todayStr(y) ? state.streak + 1 : 1;
+  state.lastDay = today;
+}
+function addXp(n, stage) {
+  touchStreak();
+  state.xp += n;
+  if (stage) state.counts[stage] = (state.counts[stage] || 0) + 1;
+  saveState();
+  renderStats();
+  const pop = document.createElement("div");
+  pop.className = "xp-pop"; pop.textContent = "+" + n + " XP";
+  document.body.appendChild(pop);
+  setTimeout(() => pop.remove(), 1200);
+}
+function levelInfo(xp) {
+  let level = 1, need = 100, left = xp;
+  while (left >= need) { left -= need; level++; need = Math.round(need * 1.25); }
+  return { level, cur: left, need };
+}
+const LEVEL_NAMES = ["Tourist", "Visitor", "Exchange student", "New Yorker-ish", "Almost local", "Sounds American", "Native vibes"];
+
+// =====================================================================
+//  HELPERS
+// =====================================================================
+const $ = (id) => document.getElementById(id);
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+const NUMS = { "0": "zero", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten" };
+function words(s) {
+  return String(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, " ")
+    .split(/\s+/).filter(Boolean).map((w) => NUMS[w] || w.replace(/^'+|'+$/g, ""));
+}
+// Word-level LCS diff: which target words were heard
+function compare(target, heard) {
+  const a = words(target), b = words(heard);
+  const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const ok = new Array(a.length).fill(false);
+  let i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { ok[i] = true; i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  const matched = ok.filter(Boolean).length;
+  const extra = Math.max(0, b.length - matched);
+  let score = a.length ? Math.round((matched / a.length) * 100) : 0;
+  score = Math.max(0, score - Math.min(20, extra * 5));
+  return { tokens: a, ok, score };
+}
+
+// =====================================================================
+//  API (Cloudflare Worker)
+// =====================================================================
+function workerUrl() { return (state.workerUrl || "").trim().replace(/\/+$/, ""); }
+async function api(path, body) {
+  const base = workerUrl();
+  if (!base) { openSettings(); throw new Error("Add your AI server URL in Settings first"); }
+  const res = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (!res.ok || !data || data.error) throw new Error((data && data.error) || "Server error " + res.status);
+  return data;
+}
+
+// =====================================================================
+//  VOICE OUT (American voice on the device)
+// =====================================================================
+let voice = null;
+function pickVoice() {
+  const all = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+  const us = all.filter((v) => /en[-_]US/i.test(v.lang));
+  const prefer = ["Ava", "Samantha", "Allison", "Susan", "Zoe", "Evan", "Nathan", "Tom", "Alex", "Google US English"];
+  voice = null;
+  for (const name of prefer) {
+    const hit = us.find((v) => v.name.includes(name) && /premium|enhanced/i.test(v.name)) || us.find((v) => v.name.includes(name));
+    if (hit) { voice = hit; break; }
+  }
+  if (!voice) voice = us[0] || null;
+  $("voiceName").textContent = voice ? voice.name + " (" + voice.lang + ")" : "Default system voice";
+}
+if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+function speak(text, slow = false) {
+  return new Promise((resolve) => {
+    if (!window.speechSynthesis) return resolve();
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text).replace(/\*/g, ""));
+    u.lang = "en-US";
+    if (voice) u.voice = voice;
+    u.rate = (slow ? 0.65 : 1) * (state.rate || 1);
+    u.onend = resolve; u.onerror = resolve;
+    speechSynthesis.speak(u);
+  });
+}
+
+// =====================================================================
+//  VOICE IN (record WAV 16 kHz → base64)
+// =====================================================================
+const Rec = {
+  ctx: null, stream: null, src: null, node: null, chunks: [], rate: 48000, on: false, startedAt: 0,
+  async start() {
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AC();
+    await this.ctx.resume();
+    this.rate = this.ctx.sampleRate;
+    this.src = this.ctx.createMediaStreamSource(this.stream);
+    this.node = this.ctx.createScriptProcessor(4096, 1, 1);
+    this.chunks = [];
+    this.node.onaudioprocess = (e) => { if (this.on) this.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    this.src.connect(this.node);
+    this.node.connect(this.ctx.destination);
+    this.on = true;
+    this.startedAt = Date.now();
+  },
+  async stop() {
+    this.on = false;
+    try { this.src && this.src.disconnect(); this.node && this.node.disconnect(); } catch {}
+    try { this.stream && this.stream.getTracks().forEach((t) => t.stop()); } catch {}
+    try { this.ctx && (await this.ctx.close()); } catch {}
+    const len = this.chunks.reduce((n, c) => n + c.length, 0);
+    const all = new Float32Array(len);
+    let off = 0; for (const c of this.chunks) { all.set(c, off); off += c.length; }
+    this.chunks = [];
+    if (len < this.rate * 0.4) return null; // shorter than 0.4s
+    return toBase64(encodeWav(downsample(all, this.rate, 16000), 16000));
+  },
+};
+function downsample(buf, from, to) {
+  if (from === to) return buf;
+  const ratio = from / to, out = new Float32Array(Math.floor(buf.length / ratio));
+  for (let i = 0; i < out.length; i++) {
+    const s = Math.floor(i * ratio), e = Math.min(buf.length, Math.floor((i + 1) * ratio));
+    let sum = 0; for (let k = s; k < e; k++) sum += buf[k];
+    out[i] = sum / Math.max(1, e - s);
+  }
+  return out;
+}
+function encodeWav(samples, rate) {
+  const buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVE");
+  str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, samples.length * 2, true);
+  let peak = 0; for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+  const gain = peak > 0 && peak < 0.5 ? 0.9 / peak : 1; // boost quiet recordings
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i] * gain));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Uint8Array(buf);
+}
+function toBase64(bytes) {
+  let bin = ""; const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  return btoa(bin);
+}
+
+// Mic button controller: tap to start, tap to stop (auto-stops after 30s)
+function micButton(btn, label, idleText, onAudio) {
+  let timer = null, busy = false;
+  const setIdle = () => { btn.classList.remove("rec", "busy"); if (label) label.textContent = idleText; };
+  btn.addEventListener("click", async () => {
+    if (busy) return;
+    if (!Rec.on) {
+      try {
+        await Rec.start();
+        btn.classList.add("rec");
+        if (label) label.innerHTML = 'Listening… <span class="timer">0s</span> · tap to stop';
+        timer = setInterval(() => {
+          const s = Math.floor((Date.now() - Rec.startedAt) / 1000);
+          const t = label && label.querySelector(".timer"); if (t) t.textContent = s + "s";
+          if (s >= 30) btn.click();
+        }, 250);
+      } catch (e) {
+        toast("Microphone blocked. Allow it in Settings › Safari › Microphone.");
+        setIdle();
+      }
+      return;
+    }
+    clearInterval(timer);
+    busy = true;
+    btn.classList.remove("rec"); btn.classList.add("busy");
+    if (label) label.textContent = "Checking…";
+    try {
+      const audio = await Rec.stop();
+      if (!audio) { toast("Too short — hold on a bit longer"); return; }
+      const { text } = await api("/transcribe", { audio });
+      await onAudio(text || "");
+    } catch (e) {
+      toast(e.message || "Something went wrong");
+    } finally {
+      busy = false; setIdle();
+    }
+  });
+}
+
+// =====================================================================
+//  NAVIGATION
+// =====================================================================
+const navStack = ["home"];
+function show(id) {
+  document.querySelectorAll(".screen, .chat-screen").forEach((s) => s.classList.remove("active"));
+  $(id).classList.add("active");
+  window.scrollTo(0, 0);
+}
+function go(id) { navStack.push(id); show(id); }
+function back() {
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (Rec.on) Rec.stop();
+  if (navStack.length > 1) navStack.pop();
+  show(navStack[navStack.length - 1]);
+  renderStats();
+}
+document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", back));
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+  const to = b.dataset.go;
+  if (to === "shadow") { openShadow(); return; }
+  if (to === "talk") { openChat("free"); return; }
+  go(to);
+}));
+
+function renderStats() {
+  $("streak").textContent = state.streak;
+  $("xp").textContent = state.xp;
+  const L = levelInfo(state.xp);
+  $("levelName").textContent = "Level " + L.level + " · " + LEVEL_NAMES[Math.min(L.level - 1, LEVEL_NAMES.length - 1)];
+  $("levelXp").textContent = L.cur + " / " + L.need + " XP";
+  $("levelBar").style.width = Math.round((L.cur / L.need) * 100) + "%";
+  for (const k of ["sounds", "shadow", "scenarios", "talk"]) $("count-" + k).textContent = state.counts[k] || 0;
+  renderSoundGrid();
+}
+
+// =====================================================================
+//  RESULT CARD (Stage 1 + 2)
+// =====================================================================
+async function showResult(el, target, heard, focus) {
+  const cmp = compare(target, heard);
+  const color = cmp.score >= 85 ? "var(--green)" : cmp.score >= 60 ? "var(--yellow)" : "var(--red)";
+  el.innerHTML =
+    '<div class="score-row"><div class="ring" style="--p:' + cmp.score + ';--c:' + color + '"><span>' + cmp.score + '</span></div>' +
+    '<div><div class="verdict">Checking with your coach…</div><div class="heard">I heard: "' + esc(heard || "nothing") + '"</div></div></div>' +
+    '<div class="diff">' + cmp.tokens.map((w, i) => '<span class="' + (cmp.ok[i] ? "ok" : "miss") + '">' + esc(w) + "</span>").join(" ") + "</div>" +
+    '<ul class="tips"><li><span class="typing"><i></i><i></i><i></i></span></li></ul>';
+  el.classList.add("show");
+  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  try {
+    const fb = await api("/feedback", { target, heard, focus, accuracy: cmp.score });
+    el.querySelector(".verdict").textContent = fb.verdict;
+    el.querySelector(".tips").innerHTML = (fb.tips.length ? fb.tips : ["Great — say it once more, a bit faster and more relaxed."])
+      .map((t) => "<li>" + esc(t) + "</li>").join("");
+  } catch (e) {
+    el.querySelector(".verdict").textContent = cmp.score >= 85 ? "Nice! Clear and understandable." : "Almost — try again.";
+    el.querySelector(".tips").innerHTML = "<li>" + esc(e.message) + "</li>";
+  }
+  return cmp.score;
+}
+
+// =====================================================================
+//  STAGE 1 — SOUNDS
+// =====================================================================
+function renderSoundGrid() {
+  $("soundGrid").innerHTML = SOUNDS.map((s) => {
+    const done = Object.keys(state.best).filter((k) => k.startsWith(s.id + ":") && state.best[k] >= 85).length;
+    return '<button class="tile" data-sound="' + s.id + '"><div class="emo">' + s.emoji + '</div><div><div class="t">' + esc(s.name) +
+      '</div><div class="s">' + esc(s.sub) + '</div><div class="best">' + (done ? "✓ " + done + "/" + s.items.length + " mastered" : "&nbsp;") + "</div></div></button>";
+  }).join("");
+  $("soundGrid").querySelectorAll("[data-sound]").forEach((b) => b.addEventListener("click", () => openDrill(b.dataset.sound)));
+}
+
+let drill = { sound: null, i: 0 };
+function openDrill(id) {
+  drill = { sound: SOUNDS.find((s) => s.id === id), i: 0 };
+  $("drillTitle").textContent = drill.sound.emoji + " " + drill.sound.name;
+  $("drillHowto").innerHTML = drill.sound.how;
+  $("drillChips").innerHTML = '<span class="chip">How to make it</span>';
+  go("drill");
+  renderDrill();
+}
+function renderDrill() {
+  const s = drill.sound, item = s.items[drill.i];
+  const isSentence = item.includes(" ") && item.split(" ").length > 3;
+  $("drillWord").className = "word" + (isSentence ? " sentence" : "");
+  $("drillWord").textContent = item;
+  $("drillNote").textContent = (drill.i + 1) + " of " + s.items.length;
+  $("drillDots").innerHTML = s.items.map((_, i) => {
+    const b = state.best[s.id + ":" + i] || 0;
+    return "<i class='" + (i === drill.i ? "on" : b >= 85 ? "ok" : "") + "'></i>";
+  }).join("");
+  $("drillResult").classList.remove("show");
+  $("drillPrev").disabled = drill.i === 0;
+  $("drillNext").textContent = drill.i === s.items.length - 1 ? "Finish ✓" : "Next ›";
+}
+$("drillListen").addEventListener("click", () => speak(drill.sound.items[drill.i]));
+$("drillSlow").addEventListener("click", () => speak(drill.sound.items[drill.i], true));
+$("drillPrev").addEventListener("click", () => { if (drill.i > 0) { drill.i--; renderDrill(); } });
+$("drillNext").addEventListener("click", () => {
+  if (drill.i < drill.sound.items.length - 1) { drill.i++; renderDrill(); }
+  else { toast("Sound complete! 🎉"); back(); }
+});
+micButton($("drillMic"), $("drillMicLabel"), "Tap and say it", async (heard) => {
+  const target = drill.sound.items[drill.i];
+  const score = await showResult($("drillResult"), target, heard, drill.sound.name + " — " + drill.sound.sub);
+  const key = drill.sound.id + ":" + drill.i;
+  state.best[key] = Math.max(state.best[key] || 0, score);
+  addXp(score >= 85 ? 10 : 4, "sounds");
+  renderDrill(); $("drillResult").classList.add("show");
+});
+
+// =====================================================================
+//  STAGE 2 — SHADOWING
+// =====================================================================
+let shadow = { list: [], i: 0 };
+function openShadow() {
+  shadow = { list: [...(state.shadowExtra || []), ...SHADOW], i: 0 };
+  go("shadow");
+  renderShadow();
+}
+function stressHtml(item) {
+  const st = new Set((item.stress || []).map((w) => words(w)[0]));
+  return item.text.split(" ").map((w) => st.has(words(w)[0]) ? "<b>" + esc(w) + "</b>" : esc(w)).join(" ");
+}
+function renderShadow() {
+  const item = shadow.list[shadow.i];
+  $("shadowText").innerHTML = stressHtml(item);
+  const n = shadow.list.length, start = Math.max(0, Math.min(shadow.i - 6, n - 13));
+  $("shadowDots").innerHTML = shadow.list.slice(start, start + 13).map((_, k) => "<i class='" + (start + k === shadow.i ? "on" : "") + "'></i>").join("");
+  $("shadowResult").classList.remove("show");
+  $("shadowPrev").disabled = shadow.i === 0;
+}
+$("shadowListen").addEventListener("click", () => speak(shadow.list[shadow.i].text));
+$("shadowSlow").addEventListener("click", () => speak(shadow.list[shadow.i].text, true));
+$("shadowPrev").addEventListener("click", () => { if (shadow.i > 0) { shadow.i--; renderShadow(); } });
+$("shadowNext").addEventListener("click", () => { shadow.i = (shadow.i + 1) % shadow.list.length; renderShadow(); });
+$("shadowNew").addEventListener("click", async () => {
+  const btn = $("shadowNew"); btn.disabled = true; toast("Writing new sentences…");
+  try {
+    const { sentences } = await api("/generate", { level: "intermediate" });
+    if (!sentences.length) throw new Error("No sentences came back — try again");
+    state.shadowExtra = sentences.slice(0, 12); saveState();
+    shadow = { list: [...sentences, ...SHADOW], i: 0 };
+    renderShadow(); toast("✨ " + sentences.length + " new sentences");
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; }
+});
+micButton($("shadowMic"), $("shadowMicLabel"), "Tap and repeat", async (heard) => {
+  const item = shadow.list[shadow.i];
+  const score = await showResult($("shadowResult"), item.text, heard, "rhythm, stress (" + (item.stress || []).join(", ") + ") and linking");
+  addXp(score >= 85 ? 12 : 5, "shadow");
+});
+
+// =====================================================================
+//  STAGE 3 + 4 — CONVERSATION
+// =====================================================================
+function renderScenarioGrid() {
+  $("scenarioGrid").innerHTML = SCENARIOS.map((s) =>
+    '<button class="tile" data-sc="' + s.id + '"><div class="emo">' + s.emoji + '</div><div><div class="t">' + esc(s.title) +
+    '</div><div class="s">' + esc(s.sub) + "</div></div></button>").join("");
+  $("scenarioGrid").querySelectorAll("[data-sc]").forEach((b) => b.addEventListener("click", () => openChat("scenario", b.dataset.sc)));
+}
+
+let chat = { mode: "free", scenario: "", history: [], busy: false };
+function openChat(mode, scenarioId) {
+  const sc = SCENARIOS.find((s) => s.id === scenarioId);
+  chat = { mode, scenario: scenarioId || "", history: [], busy: false };
+  $("chatTitle").textContent = mode === "scenario" ? "Stage 3 · " + sc.title : "Stage 4 · Free talk";
+  $("chatAvatar").textContent = mode === "scenario" ? sc.emoji : "🤠";
+  $("chatAvatar").className = "avatar " + (mode === "scenario" ? sc.color : "c4");
+  $("chatName").textContent = mode === "scenario" ? sc.name : "Jake";
+  $("chatRole").textContent = mode === "scenario" ? sc.role : "Denver, Colorado";
+  renderAuto();
+  $("messages").innerHTML = "";
+  go("chat");
+  aiTurn(true);
+}
+function renderAuto() { $("autoSpeak").textContent = state.autoSpeak ? "🔊 Auto" : "🔇 Auto"; }
+$("autoSpeak").addEventListener("click", () => { state.autoSpeak = !state.autoSpeak; saveState(); renderAuto(); if (!state.autoSpeak) speechSynthesis.cancel(); });
+$("chatRestart").addEventListener("click", () => { speechSynthesis.cancel(); chat.history = []; $("messages").innerHTML = ""; aiTurn(true); });
+
+function addMsg(who, text) {
+  const wrap = document.createElement("div");
+  wrap.className = "msg " + who;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+  if (who === "ai") {
+    const sp = document.createElement("button");
+    sp.className = "speak"; sp.textContent = "🔊";
+    sp.addEventListener("click", () => speak(text));
+    bubble.appendChild(sp);
+  }
+  wrap.appendChild(bubble);
+  $("messages").appendChild(wrap);
+  scrollChat();
+  return wrap;
+}
+function addTyping() {
+  const w = document.createElement("div");
+  w.className = "msg ai"; w.innerHTML = '<div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div>';
+  $("messages").appendChild(w); scrollChat(); return w;
+}
+function addCoach(coach, better) {
+  if (!coach && !better) return;
+  const c = document.createElement("div");
+  c.className = "coach";
+  c.innerHTML = (coach ? "💡 " + esc(coach) : "") +
+    (better ? '<div class="better">More natural: <b>' + esc(better) + '</b></div><button class="say">🔊 Hear it</button>' : "");
+  const say = c.querySelector(".say");
+  if (say) say.addEventListener("click", () => speak(better));
+  $("messages").appendChild(c); scrollChat();
+}
+function scrollChat() { const m = $("messages"); requestAnimationFrame(() => { m.scrollTop = m.scrollHeight; }); }
+
+async function aiTurn(opening = false) {
+  chat.busy = true;
+  const t = addTyping();
+  try {
+    const r = await api("/chat", { mode: chat.mode, scenario: chat.scenario, history: chat.history });
+    t.remove();
+    if (!opening) addCoach(r.coach, r.better);
+    addMsg("ai", r.reply);
+    chat.history.push({ role: "assistant", content: r.reply });
+    if (state.autoSpeak) speak(r.reply);
+  } catch (e) {
+    t.remove();
+    toast(e.message);
+  } finally { chat.busy = false; }
+}
+async function userSays(text) {
+  text = String(text || "").trim();
+  if (!text) { toast("I didn't catch that — try again"); return; }
+  if (chat.busy) return;
+  addMsg("me", text);
+  chat.history.push({ role: "user", content: text });
+  addXp(5, chat.mode === "scenario" ? "scenarios" : "talk");
+  await aiTurn(false);
+}
+micButton($("chatMic"), null, "", userSays);
+$("chatSend").addEventListener("click", () => { const v = $("chatInput").value; $("chatInput").value = ""; userSays(v); });
+$("chatInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("chatSend").click(); } });
+
+// =====================================================================
+//  SETTINGS
+// =====================================================================
+function openSettings() {
+  $("workerUrl").value = state.workerUrl || "";
+  $("rate").value = state.rate || 1;
+  $("rateVal").textContent = Number(state.rate || 1).toFixed(2);
+  $("sheetBg").classList.add("show"); $("sheet").classList.add("show");
+}
+function closeSettings() { $("sheetBg").classList.remove("show"); $("sheet").classList.remove("show"); }
+$("openSettings").addEventListener("click", openSettings);
+$("sheetBg").addEventListener("click", closeSettings);
+$("rate").addEventListener("input", () => { $("rateVal").textContent = Number($("rate").value).toFixed(2); });
+$("saveSettings").addEventListener("click", () => {
+  state.workerUrl = $("workerUrl").value.trim();
+  state.rate = Number($("rate").value);
+  saveState(); closeSettings(); toast("Saved ✓");
+  speak("Hey! Let's work on your American accent.");
+});
+$("testWorker").addEventListener("click", async () => {
+  const url = $("workerUrl").value.trim().replace(/\/+$/, "");
+  if (!url) { toast("Paste the URL first"); return; }
+  try {
+    const r = await fetch(url + "/");
+    const d = await r.json();
+    toast(d.ok ? "✅ Connected to " + d.name : "Server answered, but not the coach");
+  } catch { toast("❌ Can't reach that URL"); }
+});
+
+// =====================================================================
+//  START
+// =====================================================================
+renderScenarioGrid();
+renderStats();
+if (!workerUrl()) setTimeout(() => { toast("Add your AI server URL to start"); openSettings(); }, 600);
+</script>
+</body>
+</html>
